@@ -136,7 +136,8 @@ require('lazy').setup({
           client.server_capabilities.hoverProvider = false
         end,
       })
-      vim.lsp.enable({ 'rust_analyzer', 'pyright', 'ruff' })
+      vim.lsp.config('clojure_lsp', { capabilities = capabilities })
+      vim.lsp.enable({ 'rust_analyzer', 'pyright', 'ruff', 'clojure_lsp' })
     end,
   },
   {
@@ -147,6 +148,10 @@ require('lazy').setup({
   },
   {
     'sindrets/diffview.nvim', dependencies = { 'nvim-lua/plenary.nvim' },
+    cmd = {
+      'DiffviewOpen', 'DiffviewFileHistory', 'DiffviewClose', 'DiffviewFocusFiles',
+      'DiffviewToggleFiles', 'DiffviewRefresh', 'DiffviewLog',
+    },
     opts = { use_icons = false, enhanced_diff_hl = true,
       hooks = {
         diff_buf_win_enter = function(buf)
@@ -154,19 +159,6 @@ require('lazy').setup({
         end,
       },
     },
-    config = function(_, opts)
-      require('diffview').setup(opts)
-      -- Interpret an interactive :q as closing the entire Diffview tab.
-      -- Outside Diffview, Enter and :q retain their normal behavior.
-      map('c', '<CR>', function()
-        local command = vim.fn.getcmdline():match('^%s*(.-)%s*$')
-        if vim.fn.getcmdtype() == ':' and (command == 'q' or command == 'quit') then
-          if require('inline_diff').active() then return '<C-e><C-u>GitDiffPeekClose<CR>' end
-          if require('diffview.lib').get_current_view() then return '<C-e><C-u>DiffviewClose<CR>' end
-        end
-        return '<CR>'
-      end, { expr = true, desc = 'Close diff review with :q' })
-    end,
   },
   {
     'lewis6991/gitsigns.nvim',
@@ -188,3 +180,14 @@ end, {})
 require('minimal_keys').setup()
 require('inline_diff').setup()
 require('file_sync').setup()
+
+-- Close the whole review tab on an interactive :q.
+map('c', '<CR>', function()
+  local command = vim.fn.getcmdline():match('^%s*(.-)%s*$')
+  if vim.fn.getcmdtype() == ':' and (command == 'q' or command == 'quit') then
+    if require('inline_diff').active() then return '<C-e><C-u>GitDiffPeekClose<CR>' end
+    local diffview = package.loaded['diffview.lib']
+    if diffview and diffview.get_current_view() then return '<C-e><C-u>DiffviewClose<CR>' end
+  end
+  return '<CR>'
+end, { expr = true, desc = 'Close diff review with :q' })
