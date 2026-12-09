@@ -8,8 +8,18 @@ local limit = 2 * 1024 * 1024
 local serial = 0
 local write_group
 
+local function ordinary(buf)
+  if not api.nvim_buf_is_valid(buf) or not api.nvim_buf_is_loaded(buf) or vim.bo[buf].buftype ~= '' then
+    return false
+  end
+  local path = api.nvim_buf_get_name(buf)
+  -- Plugin URI buffers can fire BufReadPost before setting their final buftype.
+  return path ~= '' and not path:match('^%a[%w+%.%-]*://')
+end
+
 local function guarded_write(args)
   local buf = args.buf
+  if not ordinary(buf) then return true end
   local path = api.nvim_buf_get_name(buf)
   local same = vim.fn.fnamemodify(args.file, ':p') == path
   local forced = vim.v.cmdbang == 1
@@ -26,11 +36,6 @@ local function guarded_write(args)
   local ok, err = pcall(vim.cmd.write, { bang = same or forced, args = { args.file } })
   vim.o.eventignore = ignored
   if not ok then error(err) end
-end
-
-local function ordinary(buf)
-  return api.nvim_buf_is_valid(buf) and api.nvim_buf_is_loaded(buf)
-    and vim.bo[buf].buftype == '' and api.nvim_buf_get_name(buf) ~= ''
 end
 
 local function read(path)
